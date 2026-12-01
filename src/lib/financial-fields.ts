@@ -15,6 +15,8 @@ export const FINANCIAL_FIELDS = [
   'amount_paid',
   'balance',
   'cost',
+  'reimbursable',
+  'receipt_url',
 ] as const;
 
 /** Remove financial fields from an object (or array of objects) */

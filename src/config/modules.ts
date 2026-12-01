@@ -21,6 +21,8 @@ export interface ModuleConfig {
   enabled: boolean;
   /** If true, only admins can see this module even when enabled */
   adminOnly: boolean;
+  /** Optional badge text (e.g. 'NEW') shown next to the nav label */
+  badge?: string;
 }
 
 export const MODULE_CONFIG: ModuleConfig[] = [
@@ -37,7 +39,11 @@ export const MODULE_CONFIG: ModuleConfig[] = [
   // ── Dispatch & Operations ──
   { key: 'dispatch',   label: 'Dispatch',   group: 'Dispatch & Operations',  href: '/dispatch',            icon: 'MapPin',          enabled: true,  adminOnly: false },
   { key: 'loads',      label: 'Loads',      group: 'Dispatch & Operations',  href: '/dispatch/loads',      icon: 'Package',         enabled: true,  adminOnly: false },
+  { key: 'calculator', label: 'Load Calculator', group: 'Dispatch & Operations', href: '/calculator',      icon: 'Calculator',      enabled: true,  adminOnly: false, badge: 'NEW' },
   { key: 'messages',   label: 'Messages',   group: 'Dispatch & Operations',  href: '/dispatch/messages',   icon: 'MessageSquare',   enabled: true,  adminOnly: false },
+
+  // ── Finance (admin-only, financial data) ──
+  { key: 'expenses',   label: 'Expenses',   group: 'Finance',               href: '/expenses',            icon: 'Receipt',         enabled: true,  adminOnly: true,  badge: 'NEW' },
 
   // ── Compliance (hidden for now) ──
   { key: 'alerts',     label: 'Alerts',     group: 'Compliance',             href: '/alerts',              icon: 'AlertTriangle',   enabled: false, adminOnly: false },

@@ -28,12 +28,15 @@ import {
   BarChart3,
   PanelLeftClose,
   PanelLeftOpen,
+  Calculator,
+  DollarSign,
 } from 'lucide-react';
 
 const ICON_MAP: Record<string, React.ElementType> = {
   LayoutDashboard, Building2, Users, Truck, FileText,
   AlertTriangle, CheckSquare, Calendar, Receipt, Settings,
   Upload, BadgeCheck, MapPin, Package, MessageSquare, ShieldCheck, BarChart3,
+  Calculator, DollarSign,
 };
 
 const STORAGE_KEY = 'manifestincite_nav_expanded';
@@ -226,6 +229,14 @@ export function Sidebar({ user }: SidebarProps) {
                       >
                         <Icon className="h-4 w-4 shrink-0" />
                         {item.label}
+                        {item.badge && (
+                          <span
+                            className="ml-auto rounded px-1.5 py-0.5 text-[10px] font-bold leading-none text-white"
+                            style={{ backgroundColor: item.badgeColor ?? '#C41E3A' }}
+                          >
+                            {item.badge}
+                          </span>
+                        )}
                       </Link>
                     );
                   })}

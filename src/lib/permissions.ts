@@ -21,6 +21,8 @@ export const MODULE_PERMISSIONS: Record<string, ModulePermission> = {
   invoices:       { admin: 'readwrite', staff: 'read',      client: 'read' },
   mock_audit:     { admin: 'readwrite', staff: 'read',      client: 'read' },
   reports:        { admin: 'readwrite', staff: 'read',      client: 'read' },
+  expenses:       { admin: 'readwrite', staff: 'none',      client: 'none' },
+  calculator:     { admin: 'readwrite', staff: 'read',      client: 'none' },
   settings:       { admin: 'readwrite', staff: 'none',      client: 'none' },
   user_management:{ admin: 'readwrite', staff: 'none',      client: 'none' },
   // Portal-specific

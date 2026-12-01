@@ -7,6 +7,7 @@ export interface NavItem {
   icon: string;
   roles: AppRole[];
   badge?: string;
+  badgeColor?: string;
 }
 
 export interface NavGroup {
@@ -24,6 +25,7 @@ const GROUP_ICONS: Record<string, string> = {
   'Dispatch & Operations':  'MapPin',
   'Compliance':             'ShieldCheck',
   'Verification Network':   'BadgeCheck',
+  'Finance':                'DollarSign',
   'Revenue':                'Receipt',
   'Administration':         'Settings',
 };
@@ -46,6 +48,7 @@ function modulesToGroups(modules: ModuleConfig[]): NavGroup[] {
       href: mod.href,
       icon: mod.icon,
       roles,
+      ...(mod.badge ? { badge: mod.badge, badgeColor: '#C41E3A' } : {}),
     });
   }
 

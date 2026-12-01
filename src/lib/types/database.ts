@@ -242,6 +242,36 @@ export interface DbAuditChecklistItem {
   updated_at: string;
 }
 
+// ── Expenses ──────────────────────────────────────────
+export type ExpenseCategory =
+  | 'fuel'
+  | 'tolls'
+  | 'maintenance'
+  | 'insurance'
+  | 'permits'
+  | 'factoring_fee'
+  | 'dispatch_fee'
+  | 'lumper'
+  | 'detention'
+  | 'other';
+
+export interface DbExpense {
+  id: string;
+  client_id: string | null;
+  load_id: string | null;
+  driver_id: string | null;
+  vehicle_id: string | null;
+  expense_date: string;
+  category: ExpenseCategory;
+  description: string | null;
+  amount: number;
+  receipt_url: string | null;
+  reimbursable: boolean;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 // ── Notification Logs ──────────────────────────────────
 export interface DbNotificationLog {
   id: string;
