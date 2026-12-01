@@ -5,12 +5,15 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { ArrowLeft, MapPin, Truck, FileText, MessageSquare, Clock, Send, Edit, Trash2 } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { ArrowLeft, MapPin, Truck, FileText, MessageSquare, Clock, Send, Edit, Trash2, CheckCircle2, XCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 
@@ -33,6 +36,8 @@ const statusFlow = [
   'loaded', 'in_transit', 'at_delivery', 'delivered', 'completed',
 ];
 
+const ALL_STATUSES = [...statusFlow, 'cancelled'];
+
 const docTypeLabel: Record<string, string> = {
   rate_confirmation: 'Rate Confirmation',
   bill_of_lading: 'Bill of Lading',
@@ -49,11 +54,14 @@ function formatStatus(s: string) {
 
 import type { AppRole } from '@/lib/types/auth';
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyRecord = Record<string, any>;
+
 interface Props {
-  load: any;
-  statusUpdates: any[];
-  documents: any[];
-  messages: any[];
+  load: AnyRecord;
+  statusUpdates: AnyRecord[];
+  documents: AnyRecord[];
+  messages: AnyRecord[];
   userId: string;
   userRole: AppRole;
 }
@@ -64,9 +72,15 @@ export function LoadDetail({ load, statusUpdates, documents, messages, userId, u
   const [updating, setUpdating] = useState(false);
   const [messageText, setMessageText] = useState('');
   const [sending, setSending] = useState(false);
+  const [statusDialogOpen, setStatusDialogOpen] = useState(false);
+  const [selectedStatus, setSelectedStatus] = useState('');
+  const [statusNotes, setStatusNotes] = useState('');
+  const [statusLocation, setStatusLocation] = useState('');
+  const [togglingFlag, setTogglingFlag] = useState<string | null>(null);
 
   const currentIdx = statusFlow.indexOf(load.status);
   const nextStatus = currentIdx >= 0 && currentIdx < statusFlow.length - 1 ? statusFlow[currentIdx + 1] : null;
+  const isCancelledOrComplete = load.status === 'cancelled' || load.status === 'completed';
 
   async function handleDelete() {
     if (!confirm(`Delete load "${load.load_number}"? This cannot be undone.`)) return;
@@ -99,6 +113,56 @@ export function LoadDetail({ load, statusUpdates, documents, messages, userId, u
     }
   }
 
+  function openStatusDialog() {
+    setSelectedStatus('');
+    setStatusNotes('');
+    setStatusLocation('');
+    setStatusDialogOpen(true);
+  }
+
+  async function submitStatusChange() {
+    if (!selectedStatus) return;
+    setUpdating(true);
+    try {
+      const res = await fetch(`/api/dispatch/loads/${load.id}/status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: selectedStatus,
+          updated_by: userId,
+          notes: statusNotes || null,
+          location: statusLocation || null,
+        }),
+      });
+      if (!res.ok) throw new Error();
+      toast.success(`Status updated to ${formatStatus(selectedStatus)}`);
+      setStatusDialogOpen(false);
+      router.refresh();
+    } catch {
+      toast.error('Failed to update status');
+    } finally {
+      setUpdating(false);
+    }
+  }
+
+  async function toggleFlag(flag: string) {
+    setTogglingFlag(flag);
+    try {
+      const res = await fetch(`/api/dispatch/loads/${load.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ [flag]: !load[flag] }),
+      });
+      if (!res.ok) throw new Error();
+      toast.success(`${flag.replace(/_/g, ' ')} ${!load[flag] ? 'marked' : 'unmarked'}`);
+      router.refresh();
+    } catch {
+      toast.error('Failed to update');
+    } finally {
+      setTogglingFlag(null);
+    }
+  }
+
   async function sendMessage(e: React.FormEvent) {
     e.preventDefault();
     if (!messageText.trim()) return;
@@ -128,7 +192,7 @@ export function LoadDetail({ load, statusUpdates, documents, messages, userId, u
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-start justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
         <div className="flex items-center gap-4">
           <Link href="/dispatch/loads"><Button variant="ghost" size="icon"><ArrowLeft className="h-4 w-4" /></Button></Link>
           <div>
@@ -139,7 +203,7 @@ export function LoadDetail({ load, statusUpdates, documents, messages, userId, u
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link href={`/dispatch/loads/${load.id}/edit`}>
             <Button variant="outline" size="sm">
               <Edit className="h-4 w-4 mr-2" />Edit
@@ -150,7 +214,12 @@ export function LoadDetail({ load, statusUpdates, documents, messages, userId, u
               <Trash2 className="h-4 w-4 mr-2" />Delete
             </Button>
           )}
-          {nextStatus && load.status !== 'cancelled' && (
+          {!isCancelledOrComplete && (
+            <Button variant="outline" size="sm" onClick={openStatusDialog}>
+              Set status...
+            </Button>
+          )}
+          {nextStatus && !isCancelledOrComplete && (
             <Button onClick={advanceStatus} disabled={updating} className="bg-[#C41E3A] hover:bg-[#A51830] text-white">
               {updating ? 'Updating...' : `→ ${formatStatus(nextStatus)}`}
             </Button>
@@ -174,6 +243,14 @@ export function LoadDetail({ load, statusUpdates, documents, messages, userId, u
                 </div>
               );
             })}
+            {load.status === 'cancelled' && (
+              <>
+                <span className="text-muted-foreground text-xs ml-2">|</span>
+                <div className="px-2 py-1 rounded text-[10px] font-medium bg-status-red/10 text-status-red ml-1">
+                  Cancelled
+                </div>
+              </>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -226,17 +303,26 @@ export function LoadDetail({ load, statusUpdates, documents, messages, userId, u
         </Card>
       </div>
 
-      {/* Workflow Flags */}
+      {/* Workflow Flags — Clickable */}
       <div className="flex gap-3 flex-wrap">
-        <Badge variant={load.rate_con_received ? 'default' : 'outline'} className={load.rate_con_received ? 'bg-status-green/10 text-status-green' : ''}>
-          Rate Con {load.rate_con_received ? '✓' : '—'}
-        </Badge>
-        <Badge variant={load.bol_submitted ? 'default' : 'outline'} className={load.bol_submitted ? 'bg-status-green/10 text-status-green' : ''}>
-          BOL {load.bol_submitted ? '✓' : '—'}
-        </Badge>
-        <Badge variant={load.invoiced ? 'default' : 'outline'} className={load.invoiced ? 'bg-status-green/10 text-status-green' : ''}>
-          Invoiced {load.invoiced ? '✓' : '—'}
-        </Badge>
+        <WorkflowFlag
+          label="Rate Con"
+          checked={load.rate_con_received}
+          loading={togglingFlag === 'rate_con_received'}
+          onClick={() => toggleFlag('rate_con_received')}
+        />
+        <WorkflowFlag
+          label="BOL"
+          checked={load.bol_submitted}
+          loading={togglingFlag === 'bol_submitted'}
+          onClick={() => toggleFlag('bol_submitted')}
+        />
+        <WorkflowFlag
+          label="Invoiced"
+          checked={load.invoiced}
+          loading={togglingFlag === 'invoiced'}
+          onClick={() => toggleFlag('invoiced')}
+        />
         {load.equipment_type && <Badge variant="outline">{load.equipment_type}</Badge>}
         {load.freight_type && <Badge variant="outline">{load.freight_type}</Badge>}
       </div>
@@ -366,6 +452,42 @@ export function LoadDetail({ load, statusUpdates, documents, messages, userId, u
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Status Change Dialog */}
+      <Dialog open={statusDialogOpen} onOpenChange={setStatusDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Update load status</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>New status</Label>
+              <Select value={selectedStatus} onValueChange={(v) => setSelectedStatus(v ?? '')}>
+                <SelectTrigger><SelectValue placeholder="Select status" /></SelectTrigger>
+                <SelectContent>
+                  {ALL_STATUSES.filter((s) => s !== load.status).map((s) => (
+                    <SelectItem key={s} value={s}>{formatStatus(s)}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Location <span className="text-muted-foreground font-normal">(optional)</span></Label>
+              <Input value={statusLocation} onChange={(e) => setStatusLocation(e.target.value)} placeholder="e.g. Charlotte, NC" />
+            </div>
+            <div className="space-y-2">
+              <Label>Notes <span className="text-muted-foreground font-normal">(optional)</span></Label>
+              <Textarea rows={2} value={statusNotes} onChange={(e) => setStatusNotes(e.target.value)} placeholder="e.g. Driver confirmed arrival" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setStatusDialogOpen(false)}>Cancel</Button>
+            <Button onClick={submitStatusChange} disabled={!selectedStatus || updating} className="bg-[#C41E3A] hover:bg-[#A51830] text-white">
+              {updating ? 'Updating...' : 'Update status'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -376,5 +498,20 @@ function InfoRow({ label, value }: { label: string; value: string | null }) {
       <span className="text-muted-foreground">{label}</span>
       <span className="font-medium text-right">{value ?? '—'}</span>
     </div>
+  );
+}
+
+function WorkflowFlag({ label, checked, loading, onClick }: { label: string; checked: boolean; loading: boolean; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={loading}
+      className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted/50 ${
+        checked ? 'bg-status-green/10 text-status-green border-status-green/30' : 'text-muted-foreground border-border'
+      } ${loading ? 'opacity-50' : ''}`}
+    >
+      {checked ? <CheckCircle2 className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}
+      {label} {checked ? '✓' : '—'}
+    </button>
   );
 }
